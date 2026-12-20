@@ -1,0 +1,369 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>:root{color-scheme:light}body{margin:0;font:14px system-ui}img{max-width:100%}[hidden]{display:none!important}</style>
+</head>
+<body>
+<!-- ARTIFACT-START -->
+<title>Cutebot Simulator</title>
+<link rel="artifact-thumbnail" href="thumb.jpg">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700&family=Manrope:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: full-bleed 3D viewport with a HUD overlay, a workshop-dark side panel of tabs on the right. Single committed dark look. */
+:root {
+  --bg: #15171c; --bg2: #1d2027; --bg3: #262a33; --line: #343945; --fg: #e8e9ec; --fg2: #a4a9b5; --fg3: #737886;
+  --accent: #ff8a1f; --accent2: #5fd4ff; --ok: #52d273; --warn: #ffc53d; --bad: #ff5c5c; --pcb: #1a4fa3;
+  --font-ui: "Manrope", system-ui, -apple-system, "Segoe UI", sans-serif; --font-display: "Sora", "Manrope", system-ui, sans-serif; --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --panel-w: 430px; --top-h: 52px; color-scheme: dark;
+}
+html, body { height: 100%; margin: 0; background: var(--bg); color: var(--fg); font-family: var(--font-ui); font-size: 14px; line-height: 1.45; overflow: hidden; }
+* { box-sizing: border-box; }
+button, select, input, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--accent2); outline-offset: 1px; }
+a { color: var(--accent2); }
+#app { position: fixed; inset: 0; display: grid; grid-template-rows: var(--top-h) 1fr; grid-template-columns: 1fr var(--panel-w); grid-template-areas: "top top" "view panel"; }
+body.panel-collapsed #app { grid-template-columns: 1fr 0; }
+body.panel-collapsed #panel { display: none; }
+.topbar { grid-area: top; display: flex; align-items: center; gap: 8px; padding: 0 12px; background: var(--bg2); border-bottom: 1px solid var(--line); min-width: 0; overflow-x: auto; }
+.brand { font-family: var(--font-display); font-weight: 700; font-size: 15px; letter-spacing: 0.01em; display: flex; align-items: center; gap: 8px; margin-right: 6px; white-space: nowrap; }
+.brand .dot { width: 12px; height: 12px; border-radius: 50%; background: var(--pcb); box-shadow: 0 0 0 2px #eef0f3 inset; }
+.topbar .sep { width: 1px; height: 24px; background: var(--line); margin: 0 2px; flex: none; }
+.btn { background: var(--bg3); border: 1px solid var(--line); border-radius: 8px; padding: 6px 11px; font-weight: 600; font-size: 13px; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; }
+.btn:hover { border-color: #4a5060; background: #2d323c; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: #1a1205; }
+.btn.primary:hover { background: #ff9a3f; }
+.btn.on { border-color: var(--accent2); color: var(--accent2); box-shadow: 0 0 0 1px var(--accent2) inset; }
+.btn.mini, .mini { padding: 3px 8px; font-size: 12px; border-radius: 6px; background: var(--bg3); border: 1px solid var(--line); }
+.mini.danger:hover { border-color: var(--bad); color: var(--bad); }
+select.btn { appearance: none; padding-right: 22px; background-image: linear-gradient(45deg, transparent 50%, var(--fg2) 50%), linear-gradient(135deg, var(--fg2) 50%, transparent 50%); background-position: calc(100% - 12px) 55%, calc(100% - 8px) 55%; background-size: 4px 4px; background-repeat: no-repeat; }
+kbd { font-family: var(--font-mono); font-size: 11px; background: var(--bg3); border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 5px; padding: 1px 6px; color: var(--fg); white-space: nowrap; }
+.topbar .spacer { flex: 1; }
+#gamepadStatus { color: var(--fg2); font-size: 12px; white-space: nowrap; }
+
+#viewport { grid-area: view; position: relative; min-width: 0; min-height: 0; background: #2a2d33; }
+#c3d { width: 100%; height: 100%; display: block; touch-action: none; }
+.hud { position: absolute; left: 12px; right: 12px; bottom: 12px; display: flex; gap: 10px; align-items: flex-end; pointer-events: none; flex-wrap: wrap; }
+.hud > * { pointer-events: auto; }
+.card { background: rgba(21, 23, 28, 0.82); backdrop-filter: blur(8px); border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; padding: 10px 12px; }
+.sensors { display: grid; grid-template-columns: auto 1fr auto; gap: 4px 10px; align-items: center; min-width: 250px; font-size: 12px; }
+.sensors .k { color: var(--fg2); text-transform: uppercase; letter-spacing: 0.06em; font-size: 10.5px; font-weight: 600; }
+.sensors .v { font-family: var(--font-mono); font-size: 12px; text-align: right; font-variant-numeric: tabular-nums; min-width: 64px; }
+.bar { position: relative; height: 6px; background: rgba(255,255,255,0.08); border-radius: 3px; overflow: hidden; }
+.bar > i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--accent2); border-radius: 3px; width: 0; transition: width 80ms linear; }
+.bar.wheel > i { background: var(--ok); left: 50%; }
+.bar.wheel > i.neg { background: var(--warn); }
+.bar.wheel::after { content: ""; position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: rgba(255,255,255,0.3); }
+.bar.light > i { background: linear-gradient(90deg, #3a3f55, #fff2b0); }
+.probe { display: inline-block; width: 12px; height: 12px; border-radius: 50%; background: #f3f3f0; border: 2px solid #777; vertical-align: middle; margin-right: 4px; }
+.probe.dark { background: #111; border-color: var(--accent2); }
+.led { display: inline-block; width: 14px; height: 14px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.25); vertical-align: middle; box-shadow: 0 0 6px currentColor; background: #000; }
+.ledrow { display: flex; gap: 6px; align-items: center; justify-content: flex-end; }
+#buzz.on { color: var(--warn); }
+.microbit { display: flex; gap: 10px; align-items: center; }
+.microbit .name { font-size: 10.5px; color: var(--fg2); text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600; margin-bottom: 4px; }
+.microbit canvas { width: 70px; height: 70px; background: #141416; border-radius: 6px; border: 1px solid #2d2d33; display: block; }
+.mbbtns { display: flex; flex-direction: column; gap: 4px; }
+.mbbtn { width: 44px; padding: 4px 0; border-radius: 6px; background: #2b2e36; border: 1px solid #3c404a; font-family: var(--font-mono); font-size: 12px; font-weight: 600; user-select: none; }
+.mbbtn.pressed, .mbbtn:active { background: var(--accent); color: #1a1205; border-color: var(--accent); }
+#irRemote { display: grid; grid-template-columns: repeat(3, 30px); gap: 3px; }
+#irRemote button { height: 26px; border-radius: 6px; background: #2b2e36; border: 1px solid #3c404a; font-size: 12px; user-select: none; padding: 0; }
+#irRemote button.pressed, #irRemote button:active { background: var(--accent2); color: #06202a; }
+#irRemote .lbl { grid-column: 1 / -1; font-size: 10.5px; color: var(--fg2); text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600; }
+.toast { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); background: rgba(21,23,28,0.9); border: 1px solid var(--line); border-radius: 10px; padding: 8px 14px; font-weight: 600; max-width: 80%; }
+.toast.warn { border-color: var(--warn); color: var(--warn); }
+.corner { position: absolute; top: 12px; left: 12px; display: flex; gap: 8px; align-items: center; }
+#posVal, #timeVal { font-family: var(--font-mono); font-size: 11.5px; color: var(--fg2); }
+
+#panel { grid-area: panel; display: flex; flex-direction: column; min-height: 0; background: var(--bg2); border-left: 1px solid var(--line); }
+.tabs { display: flex; border-bottom: 1px solid var(--line); overflow-x: auto; }
+.tabs button { flex: 1; background: none; border: 0; border-bottom: 2px solid transparent; padding: 10px 6px; color: var(--fg2); font-weight: 600; font-size: 12.5px; white-space: nowrap; }
+.tabs button.active { color: var(--fg); border-bottom-color: var(--accent); }
+.tabpane { flex: 1; min-height: 0; overflow: auto; padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+.tabpane h2 { font-family: var(--font-display); font-size: 15px; margin: 0; }
+.tabpane h3 { font-family: var(--font-display); font-size: 13px; margin: 12px 0 4px; color: var(--fg2); text-transform: uppercase; letter-spacing: 0.06em; }
+.tabpane p { margin: 0; color: var(--fg2); }
+.muted { color: var(--fg3); font-size: 12.5px; }
+.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.case { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; cursor: pointer; background: var(--bg); transition: border-color 120ms; }
+.case:hover { border-color: #4a5060; }
+.case.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+.case-head { display: flex; gap: 8px; align-items: baseline; }
+.case-n { font-family: var(--font-mono); font-size: 11px; color: var(--accent); font-weight: 500; }
+.case-title { font-weight: 700; }
+.case-blurb { color: var(--fg2); font-size: 12.5px; margin-top: 3px; }
+.case-uses { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 6px; }
+.chip { font-size: 10.5px; padding: 1px 7px; border-radius: 999px; background: var(--bg3); color: var(--fg2); border: 1px solid var(--line); }
+.chip.remote { color: var(--accent2); border-color: rgba(95,212,255,0.4); }
+#progName { font-family: var(--font-display); font-weight: 700; font-size: 15px; }
+#progStatus { font-family: var(--font-mono); font-size: 12px; color: var(--ok); }
+#progStatus.err { color: var(--bad); }
+.editorwrap { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; min-height: 280px; flex: 1; display: flex; flex-direction: column; }
+.editorwrap .CodeMirror { flex: 1; height: auto; min-height: 280px; }
+#remoteWrap.disabled { opacity: 0.45; pointer-events: none; }
+#console { font-family: var(--font-mono); font-size: 11.5px; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; height: 120px; overflow: auto; white-space: pre-wrap; }
+.log.error { color: var(--bad); } .log.warn { color: var(--warn); } .log.serial { color: var(--accent2); } .log.info { color: var(--fg2); }
+label.chk { display: flex; gap: 8px; align-items: center; color: var(--fg); }
+input[type="range"] { accent-color: var(--accent); width: 160px; }
+input[type="text"], textarea.plain { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; width: 100%; min-width: 0; }
+textarea.plain { font-family: var(--font-mono); font-size: 11.5px; height: 80px; resize: vertical; }
+.objrow, .librow { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.objrow span, .libinfo { flex: 1; min-width: 0; }
+.libname { font-weight: 600; } .libmeta { font-size: 11.5px; color: var(--fg3); }
+table.keys { border-collapse: collapse; width: 100%; font-size: 12.5px; }
+table.keys td { padding: 4px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+table.keys td:first-child { white-space: nowrap; width: 38%; }
+.api { font-family: var(--font-mono); font-size: 11.5px; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 10px; white-space: pre; overflow-x: auto; color: var(--fg2); line-height: 1.5; }
+.api b { color: var(--accent2); font-weight: 500; }
+ol, ul { margin: 0; padding-left: 20px; color: var(--fg2); }
+li { margin: 3px 0; }
+@media (max-width: 900px) {
+  :root { --panel-w: 100%; }
+  #app { grid-template-rows: var(--top-h) 1fr 46%; grid-template-columns: 1fr; grid-template-areas: "top" "view" "panel"; }
+  body.panel-collapsed #app { grid-template-rows: var(--top-h) 1fr 0; }
+  #panel { border-left: 0; border-top: 1px solid var(--line); }
+  .hud { gap: 6px; }
+  .sensors { min-width: 0; }
+  #irRemote, .hud .microbit canvas { display: none; }
+  .hud { left: 8px; right: 8px; bottom: 8px; }
+  .card { padding: 6px 8px; }
+  .sensors { font-size: 11px; gap: 2px 8px; }
+  .sensors .v { min-width: 52px; font-size: 11px; }
+  .sensors .k.opt, .sensors .opt { display: none; }
+  .mbbtns { flex-direction: row; }
+  .corner { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+/* CodeMirror 5.65.16 base styles (inlined) */
+.CodeMirror{font-family:monospace;height:300px;color:#000;direction:ltr}.CodeMirror-lines{padding:4px 0}.CodeMirror pre.CodeMirror-line,.CodeMirror pre.CodeMirror-line-like{padding:0 4px}.CodeMirror-gutter-filler,.CodeMirror-scrollbar-filler{background-color:#fff}.CodeMirror-gutters{border-right:1px solid #ddd;background-color:#f7f7f7;white-space:nowrap}.CodeMirror-linenumber{padding:0 3px 0 5px;min-width:20px;text-align:right;color:#999;white-space:nowrap}.CodeMirror-guttermarker{color:#000}.CodeMirror-guttermarker-subtle{color:#999}.CodeMirror-cursor{border-left:1px solid #000;border-right:none;width:0}.CodeMirror div.CodeMirror-secondarycursor{border-left:1px solid silver}.cm-fat-cursor .CodeMirror-cursor{width:auto;border:0!important;background:#7e7}.cm-fat-cursor div.CodeMirror-cursors{z-index:1}.cm-fat-cursor .CodeMirror-line::selection,.cm-fat-cursor .CodeMirror-line>span::selection,.cm-fat-cursor .CodeMirror-line>span>span::selection{background:0 0}.cm-fat-cursor .CodeMirror-line::-moz-selection,.cm-fat-cursor .CodeMirror-line>span::-moz-selection,.cm-fat-cursor .CodeMirror-line>span>span::-moz-selection{background:0 0}.cm-fat-cursor{caret-color:transparent}@-moz-keyframes blink{50%{background-color:transparent}}@-webkit-keyframes blink{50%{background-color:transparent}}@keyframes blink{50%{background-color:transparent}}.cm-tab{display:inline-block;text-decoration:inherit}.CodeMirror-rulers{position:absolute;left:0;right:0;top:-50px;bottom:0;overflow:hidden}.CodeMirror-ruler{border-left:1px solid #ccc;top:0;bottom:0;position:absolute}.cm-s-default .cm-header{color:#00f}.cm-s-default .cm-quote{color:#090}.cm-negative{color:#d44}.cm-positive{color:#292}.cm-header,.cm-strong{font-weight:700}.cm-em{font-style:italic}.cm-link{text-decoration:underline}.cm-strikethrough{text-decoration:line-through}.cm-s-default .cm-keyword{color:#708}.cm-s-default .cm-atom{color:#219}.cm-s-default .cm-number{color:#164}.cm-s-default .cm-def{color:#00f}.cm-s-default .cm-variable-2{color:#05a}.cm-s-default .cm-type,.cm-s-default .cm-variable-3{color:#085}.cm-s-default .cm-comment{color:#a50}.cm-s-default .cm-string{color:#a11}.cm-s-default .cm-string-2{color:#f50}.cm-s-default .cm-meta{color:#555}.cm-s-default .cm-qualifier{color:#555}.cm-s-default .cm-builtin{color:#30a}.cm-s-default .cm-bracket{color:#997}.cm-s-default .cm-tag{color:#170}.cm-s-default .cm-attribute{color:#00c}.cm-s-default .cm-hr{color:#999}.cm-s-default .cm-link{color:#00c}.cm-s-default .cm-error{color:red}.cm-invalidchar{color:red}.CodeMirror-composing{border-bottom:2px solid}div.CodeMirror span.CodeMirror-matchingbracket{color:#0b0}div.CodeMirror span.CodeMirror-nonmatchingbracket{color:#a22}.CodeMirror-matchingtag{background:rgba(255,150,0,.3)}.CodeMirror-activeline-background{background:#e8f2ff}.CodeMirror{position:relative;overflow:hidden;background:#fff}.CodeMirror-scroll{overflow:scroll!important;margin-bottom:-50px;margin-right:-50px;padding-bottom:50px;height:100%;outline:0;position:relative;z-index:0}.CodeMirror-sizer{position:relative;border-right:50px solid transparent}.CodeMirror-gutter-filler,.CodeMirror-hscrollbar,.CodeMirror-scrollbar-filler,.CodeMirror-vscrollbar{position:absolute;z-index:6;display:none;outline:0}.CodeMirror-vscrollbar{right:0;top:0;overflow-x:hidden;overflow-y:scroll}.CodeMirror-hscrollbar{bottom:0;left:0;overflow-y:hidden;overflow-x:scroll}.CodeMirror-scrollbar-filler{right:0;bottom:0}.CodeMirror-gutter-filler{left:0;bottom:0}.CodeMirror-gutters{position:absolute;left:0;top:0;min-height:100%;z-index:3}.CodeMirror-gutter{white-space:normal;height:100%;display:inline-block;vertical-align:top;margin-bottom:-50px}.CodeMirror-gutter-wrapper{position:absolute;z-index:4;background:0 0!important;border:none!important}.CodeMirror-gutter-background{position:absolute;top:0;bottom:0;z-index:4}.CodeMirror-gutter-elt{position:absolute;cursor:default;z-index:4}.CodeMirror-gutter-wrapper ::selection{background-color:transparent}.CodeMirror-gutter-wrapper ::-moz-selection{background-color:transparent}.CodeMirror-lines{cursor:text;min-height:1px}.CodeMirror pre.CodeMirror-line,.CodeMirror pre.CodeMirror-line-like{-moz-border-radius:0;-webkit-border-radius:0;border-radius:0;border-width:0;background:0 0;font-family:inherit;font-size:inherit;margin:0;white-space:pre;word-wrap:normal;line-height:inherit;color:inherit;z-index:2;position:relative;overflow:visible;-webkit-tap-highlight-color:transparent;-webkit-font-variant-ligatures:contextual;font-variant-ligatures:contextual}.CodeMirror-wrap pre.CodeMirror-line,.CodeMirror-wrap pre.CodeMirror-line-like{word-wrap:break-word;white-space:pre-wrap;word-break:normal}.CodeMirror-linebackground{position:absolute;left:0;right:0;top:0;bottom:0;z-index:0}.CodeMirror-linewidget{position:relative;z-index:2;padding:.1px}.CodeMirror-rtl pre{direction:rtl}.CodeMirror-code{outline:0}.CodeMirror-gutter,.CodeMirror-gutters,.CodeMirror-linenumber,.CodeMirror-scroll,.CodeMirror-sizer{-moz-box-sizing:content-box;box-sizing:content-box}.CodeMirror-measure{position:absolute;width:100%;height:0;overflow:hidden;visibility:hidden}.CodeMirror-cursor{position:absolute;pointer-events:none}.CodeMirror-measure pre{position:static}div.CodeMirror-cursors{visibility:hidden;position:relative;z-index:3}div.CodeMirror-dragcursors{visibility:visible}.CodeMirror-focused div.CodeMirror-cursors{visibility:visible}.CodeMirror-selected{background:#d9d9d9}.CodeMirror-focused .CodeMirror-selected{background:#d7d4f0}.CodeMirror-crosshair{cursor:crosshair}.CodeMirror-line::selection,.CodeMirror-line>span::selection,.CodeMirror-line>span>span::selection{background:#d7d4f0}.CodeMirror-line::-moz-selection,.CodeMirror-line>span::-moz-selection,.CodeMirror-line>span>span::-moz-selection{background:#d7d4f0}.cm-searching{background-color:#ffa;background-color:rgba(255,255,0,.4)}.cm-force-border{padding-right:.1px}@media print{.CodeMirror div.CodeMirror-cursors{visibility:hidden}}.cm-tab-wrap-hack:after{content:''}span.CodeMirror-selectedtext{background:0 0}
+.cm-s-cutebot.CodeMirror { background: #121419; color: #e4e6eb; font-family: var(--font-mono); font-size: 12.5px; line-height: 1.5; }
+.cm-s-cutebot .CodeMirror-gutters { background: #121419; border-right: 1px solid #22262e; }
+.cm-s-cutebot .CodeMirror-linenumber { color: #4b5160; }
+.cm-s-cutebot .CodeMirror-cursor { border-left: 1px solid #fff; }
+.cm-s-cutebot .CodeMirror-selected { background: rgba(95,212,255,0.18); }
+.cm-s-cutebot .cm-keyword { color: #c792ea; } .cm-s-cutebot .cm-atom, .cm-s-cutebot .cm-number { color: #f78c6c; }
+.cm-s-cutebot .cm-def { color: #82aaff; } .cm-s-cutebot .cm-variable { color: #e4e6eb; } .cm-s-cutebot .cm-variable-2 { color: #addb67; }
+.cm-s-cutebot .cm-property { color: #80cbc4; } .cm-s-cutebot .cm-operator { color: #89ddff; } .cm-s-cutebot .cm-comment { color: #5c6370; font-style: italic; }
+.cm-s-cutebot .cm-string, .cm-s-cutebot .cm-string-2 { color: #ecc48d; } .cm-s-cutebot .cm-type { color: #ffcb6b; }
+.cm-s-cutebot .CodeMirror-matchingbracket { color: #fff !important; background: rgba(255,255,255,0.15); }
+</style>
+
+<div id="diag" hidden style="position:fixed;left:0;right:0;top:0;z-index:9999;background:#5a1414;color:#ffd7d7;font:13px/1.4 system-ui,sans-serif;padding:10px 14px;white-space:pre-wrap;border-bottom:2px solid #ff5c5c"></div>
+<script>
+(function () {
+  var box = document.getElementById('diag'); var lines = [];
+  box.title = 'Click to dismiss'; box.style.cursor = 'pointer'; box.onclick = function () { box.hidden = true; };
+  window.__cutebotDiag = function (msg) { lines.push(String(msg)); box.textContent = 'Cutebot Simulator problem (click to dismiss):\n' + lines.slice(-6).join('\n'); box.hidden = false; };
+  window.addEventListener('error', function (e) { if (e.message) window.__cutebotDiag(e.message + (e.filename ? ' (' + e.filename.replace(/^.*\//, '') + ':' + e.lineno + ')' : '')); else if (e.target && e.target.src) window.__cutebotDiag('Failed to load ' + e.target.src); }, true);
+  window.addEventListener('unhandledrejection', function (e) { var r = e.reason; window.__cutebotDiag((r && r.message) || String(r)); });
+  window.addEventListener('securitypolicyviolation', function (e) { window.__cutebotDiag('Blocked by content security policy: ' + e.violatedDirective + ' ' + (e.blockedURI || '')); });
+  setTimeout(function () { if (!window.cutebot) window.__cutebotDiag('The simulator script (src/main.js) did not start within 12 s. ' + (typeof Babel === 'undefined' ? 'Babel did not load. ' : '') + (typeof CodeMirror === 'undefined' ? 'CodeMirror did not load. ' : '') + 'Check the browser console.'); }, 12000);
+})();
+</script>
+<div id="app">
+  <div class="topbar">
+    <div class="brand"><span class="dot"></span>Cutebot Simulator</div>
+    <button id="btnRun" class="btn primary" title="Run the program (gamepad Start)">▶ Run</button>
+    <button id="btnStop" class="btn" hidden title="Stop the program (Esc)">■ Stop</button>
+    <button id="btnReset" class="btn" title="Respawn, reset objects and restart (R)">↺ Reset</button>
+    <button id="btnPause" class="btn" title="Pause or resume the simulation (Space)">Pause</button>
+    <select id="selSpeed" class="btn" title="Simulation speed">
+      <option value="0.25">¼×</option><option value="0.5">½×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option>
+    </select>
+    <span class="sep"></span>
+    <select id="selWorld" class="btn" title="World"></select>
+    <button id="btnCamera" class="btn" title="Cycle camera: follow, chase, top, bot's eye, free (C)">📷 <span id="camLabel">follow</span></button>
+    <button id="btnFocus" class="btn mini" title="Re-centre the camera on the bot">⌖</button>
+    <button id="btnDrive" class="btn" title="Manual drive with the arrow keys or gamepad stick (G)">🕹 Drive</button>
+    <button id="btnLamp" class="btn" title="Lamp on / off (L)">💡 Lamp</button>
+    <button id="btnNight" class="btn" title="Night in the room (T)">🌙 Night</button>
+    <span class="spacer"></span>
+    <span id="gamepadStatus"></span>
+    <button id="btnShare" class="btn" title="Make a share code for this program">Share</button>
+    <button id="btnHelp" class="btn mini" title="Help (F1)">?</button>
+    <button id="btnPanel" class="btn mini" title="Show or hide the side panel">☰</button>
+  </div>
+
+  <div id="viewport">
+    <canvas id="c3d"></canvas>
+    <div class="corner"><span id="timeVal">0.0 s</span><span id="posVal"></span></div>
+    <div id="toast" class="toast" hidden></div>
+    <div class="hud">
+      <div class="card sensors">
+        <span class="k">Sonar</span><div class="bar"><i id="sonarBar"></i></div><span class="v" id="sonarVal">—</span>
+        <span class="k">Line</span><div><span class="probe" id="lineL"></span><span class="probe" id="lineR"></span></div><span class="v" id="lineState">◌ ◌</span>
+        <span class="k">Light</span><div class="bar light"><i id="lightBar"></i></div><span class="v" id="lightVal">—</span>
+        <span class="k">Left</span><div class="bar wheel"><i id="wheelLBar"></i></div><span class="v" id="wheelL">0%</span>
+        <span class="k">Right</span><div class="bar wheel"><i id="wheelRBar"></i></div><span class="v" id="wheelR">0%</span>
+        <span class="k">Speed</span><div></div><span class="v" id="speedVal">0.00 m/s</span>
+        <span class="k">Headlights</span><div class="ledrow"><span class="led" id="hlL"></span><span class="led" id="hlR"></span></div><span class="v">L R</span>
+        <span class="k">Rainbow</span><div class="ledrow"><span class="led" id="rbL"></span><span class="led" id="rbR"></span></div><span class="v">L R</span>
+        <span class="k opt">Buzzer</span><div class="opt"></div><span class="v opt" id="buzz">off</span>
+        <span class="k opt">Servo</span><div class="opt"></div><span class="v opt" id="servoVal">—</span>
+        <span class="k opt">IR</span><div class="opt"></div><span class="v opt" id="irVal">—</span>
+      </div>
+      <div class="card microbit" id="mbBot">
+        <div><div class="name">Cutebot micro:bit</div><canvas id="ledBot" width="140" height="140"></canvas></div>
+        <div class="mbbtns"><button class="mbbtn" id="btnA" title="Button A (key A)">A</button><button class="mbbtn" id="btnB" title="Button B (key B)">B</button><button class="mbbtn" id="btnAB" title="A+B together (key N)">A+B</button></div>
+      </div>
+      <div class="card microbit" id="mbRemote" hidden>
+        <div><div class="name" id="mbRemoteName">Remote micro:bit</div><canvas id="ledRemote" width="140" height="140"></canvas></div>
+        <div class="mbbtns"><button class="mbbtn" id="btnRA" title="Remote button A">A</button><button class="mbbtn" id="btnRB" title="Remote button B">B</button><button class="mbbtn" id="btnRAB" title="Remote A+B">A+B</button></div>
+      </div>
+      <div class="card" id="irRemote">
+        <span class="lbl">IR remote</span>
+        <button data-ir="1" title="Off">⏻</button><button data-ir="5" title="Up (↑)">▲</button><button data-ir="2" title="Menu (M)">≡</button>
+        <button data-ir="8" title="Left (←)">◀</button><button data-ir="9" title="OK (Enter)">OK</button><button data-ir="10" title="Right (→)">▶</button>
+        <button data-ir="4" title="Plus (+)">+</button><button data-ir="13" title="Down (↓)">▼</button><button data-ir="12" title="Minus (-)">−</button>
+      </div>
+    </div>
+  </div>
+
+  <aside id="panel">
+    <div class="tabs">
+      <button data-tab="cases" class="active">Cases</button><button data-tab="program">Program</button><button data-tab="remote">Remote</button><button data-tab="world">World</button><button data-tab="library">Library</button><button data-tab="help">Help</button>
+    </div>
+
+    <section class="tabpane" id="tab-cases">
+      <h2>Wiki cases and extras</h2>
+      <p>Pick a case to load its MakeCode program, the world that suits it, and run it. Edit the code in the Program tab; copy it into MakeCode to run on a real Cutebot.</p>
+      <div id="caseList"></div>
+    </section>
+
+    <section class="tabpane" id="tab-program" hidden>
+      <div id="progName">Program</div>
+      <p id="progBlurb"></p>
+      <p class="muted" id="progKeys"></p>
+      <div class="row">
+        <button id="btnRunProg" class="btn primary">Run</button>
+        <button id="btnStopProg" class="btn">Stop</button>
+        <button id="btnCopy" class="btn">Copy for MakeCode</button>
+        <span id="progStatus">stopped</span>
+      </div>
+      <div class="editorwrap"><textarea id="editor"></textarea></div>
+      <h3>Serial / console</h3>
+      <div id="console"></div>
+    </section>
+
+    <section class="tabpane" id="tab-remote" hidden>
+      <h2>Second micro:bit (remote)</h2>
+      <p>Cases 11 to 13 use another micro:bit, or a Joystick:bit, as a radio remote. Its program runs here on a second virtual micro:bit. Keys and the gamepad act on it: <kbd>A</kbd> <kbd>B</kbd> <kbd>N</kbd> for its buttons, arrows or the left stick for tilt and rocker.</p>
+      <div class="row">
+        <button id="btnRemoteAdd" class="btn">Add a remote micro:bit</button>
+        <button id="btnRemoteRemove" class="btn" hidden>Remove the remote</button>
+        <button id="btnCopyRemote" class="btn">Copy for MakeCode</button>
+      </div>
+      <div id="remoteWrap" class="editorwrap disabled"><textarea id="remoteEditor"></textarea></div>
+    </section>
+
+    <section class="tabpane" id="tab-world" hidden>
+      <h2>World</h2>
+      <p id="worldBlurb"></p>
+      <div class="row"><label>Start position <select id="selSpawn" class="btn"></select></label><button id="btnResetObjects" class="btn">Reset objects and bot</button></div>
+      <p class="muted">Drag the Cutebot or any object with the mouse. <kbd>Q</kbd> / <kbd>E</kbd> rotate the bot. Press R to respawn after a fall.</p>
+      <h3>Lighting</h3>
+      <label class="chk"><input type="checkbox" id="chkNight"> Night in the room (light level drops to about 12)</label>
+      <label class="chk"><input type="checkbox" id="chkLamp" checked> Lamp switched on</label>
+      <h3>Sensors and motors</h3>
+      <label class="chk"><input type="checkbox" id="chkNoise" checked> Sonar measurement noise (±0.4 cm)</label>
+      <label class="chk"><input type="checkbox" id="chkSonarBeam" checked> Show the sonar beam</label>
+      <label class="chk"><input type="checkbox" id="chkTrail" checked> Show the path driven</label>
+      <label class="chk"><input type="checkbox" id="chkQuality" checked> High quality rendering (shadows, full resolution)</label>
+      <button id="btnRetry3D" class="btn" hidden>Try 3D again</button>
+      <label class="chk">Motor mismatch <input type="range" id="rngImbalance" min="0" max="8" step="0.5" value="1.5"> <span id="imbalanceVal">1.5%</span></label>
+      <p class="muted">Real N20 motors never match exactly, so a "straight" line drifts. Set this to what your own bot does.</p>
+      <h3>Objects</h3>
+      <div id="objectList"></div>
+    </section>
+
+    <section class="tabpane" id="tab-library" hidden>
+      <h2>Share and keep programs</h2>
+      <h3>Share code</h3>
+      <p>A share code packs the program, the remote program and the world into text. Send it to a friend; they paste it below.</p>
+      <div class="row"><button id="btnMakeShare" class="btn">Make a share code</button><button id="btnCopyShare" class="btn">Copy</button></div>
+      <textarea id="shareCode" class="plain" readonly placeholder="Your share code appears here"></textarea>
+      <textarea id="pasteCode" class="plain" placeholder="Paste a friend's share code here"></textarea>
+      <div class="row"><button id="btnLoadShare" class="btn primary">Load share code</button><span id="libStatus" class="muted"></span></div>
+      <h3>Save</h3>
+      <div class="row"><input type="text" id="libName" placeholder="Program name"><input type="text" id="libAuthor" placeholder="Your name (optional)"></div>
+      <div class="row"><button id="btnSaveLocal" class="btn">Save in this browser</button><button id="btnSaveShared" class="btn">Save to the shared library</button></div>
+      <h3>In this browser</h3>
+      <div id="localList"></div>
+      <h3>Shared library</h3>
+      <div id="sharedList"></div>
+    </section>
+
+    <section class="tabpane" id="tab-help" hidden>
+      <h2>How this works</h2>
+      <p>The simulator runs real MakeCode JavaScript against a model of the ELECFREAKS Cutebot (EF08209): two N20 300 RPM gear motors on 43 mm wheels, a front universal wheel, an HC-SR04 sonar on the nose, two line probes on P13 / P14, two RGB headlights, two rainbow LEDs on P15, the IR receiver on P16, the buzzer on P0, and a micro:bit whose LED matrix doubles as the light sensor. The code is the same code you download to the real car.</p>
+      <h3>Keys</h3>
+      <table class="keys">
+        <tr><td><kbd>A</kbd> <kbd>B</kbd> <kbd>N</kbd></td><td>micro:bit buttons A, B and A+B. They go to the remote micro:bit when one is running, otherwise to the Cutebot. Hold <kbd>Shift</kbd> to force the remote.</td></tr>
+        <tr><td><kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd> <kbd>Enter</kbd></td><td>IR remote Up, Down, Left, Right and OK. Digits, <kbd>+</kbd>, <kbd>-</kbd>, <kbd>M</kbd> and <kbd>Backspace</kbd> are the other remote keys.</td></tr>
+        <tr><td>arrows / left stick</td><td>Also tilt the remote micro:bit (case 12), move the Joystick:bit rocker (case 13), and drive directly in manual mode (<kbd>G</kbd>).</td></tr>
+        <tr><td><kbd>Space</kbd> <kbd>R</kbd> <kbd>Esc</kbd></td><td>Pause, reset and restart, stop.</td></tr>
+        <tr><td><kbd>C</kbd></td><td>Cycle the camera: follow, chase, top, bot's eye, free. Drag to orbit, wheel to zoom; right-drag pans in free mode.</td></tr>
+        <tr><td><kbd>L</kbd> <kbd>T</kbd> <kbd>H</kbd></td><td>Lamp on / off, night on / off, shake the micro:bit.</td></tr>
+        <tr><td><kbd>Q</kbd> <kbd>E</kbd></td><td>Rotate the Cutebot 15°. Drag it or any object with the mouse.</td></tr>
+      </table>
+      <h3>Gamepad</h3>
+      <p>Standard mapping: left stick = tilt / rocker / manual drive, A and B = micro:bit buttons, X = A+B, d-pad = IR arrows, Y = IR OK, Start = run / stop, Back = reset, LB = camera, RB = manual drive.</p>
+      <h3>Transfer to a real Cutebot</h3>
+      <ol>
+        <li>Open <a href="https://makecode.microbit.org" target="_blank" rel="noopener">makecode.microbit.org</a> and create a new project.</li>
+        <li>Extensions: add <b>cutebot</b>. Case 06 also needs <b>neopixel</b>; the case 13 remote needs <b>joystickbit</b>.</li>
+        <li>Switch the editor to JavaScript, delete what is there and paste the program (Copy for MakeCode).</li>
+        <li>Download the .hex to the micro:bit. For the remote cases, do the same for the remote program on the second micro:bit.</li>
+      </ol>
+      <p>Speeds are percentages, so they transfer as they are. Turn durations and distances will differ a little from your real car: real motors, batteries and floors vary. Use the motor mismatch slider to make the sim drift like your bot.</p>
+      <h3>What is modelled</h3>
+      <ul>
+        <li>Motor response: 9 % dead band, 130 ms lag, "full speed" blocks really send 80 %.</li>
+        <li>Sonar: 15° cone, 2 to 400 cm, returns 0 when nothing echoes (why case 09 tests for &gt; 2).</li>
+        <li>Line probes read low (black) on the printed line and when nothing is below them, such as a table edge or when the nose lifts.</li>
+        <li>Light level: room ambient, the cardboard tunnel, and the lamp seen from the front of the micro:bit.</li>
+        <li>Headlights and rainbow LEDs light the surroundings; the ALL headlight option dims green by 0.38 like the extension does.</li>
+        <li>Hard starts lift the universal wheel (case 02); the car falls off the desk if driven over the edge.</li>
+      </ul>
+      <h3>API cheat sheet</h3>
+      <div class="api"><b>cuteBot</b>.motors(left, right)            // -100..100 %
+cuteBot.forward() .backforward() .turnleft() .turnright() .stopcar()
+cuteBot.moveTime(cuteBot.Direction.forward, speed, seconds)
+cuteBot.singleheadlights(cuteBot.RGBLights.RGB_R, r, g, b)   // RGB_R = left, RGB_L = right, ALL = both
+cuteBot.colorLight(cuteBot.RGBLights.ALL, 0xff0000)
+cuteBot.closeheadlights()
+cuteBot.tracking(cuteBot.TrackingState.L_R_line)   // L_unline_R_line, L_line_R_unline, L_R_unline
+cuteBot.trackSide(cuteBot.MbPins.Left, cuteBot.MbEvents.FindLine)
+cuteBot.trackEvent(cuteBot.MbPins.Left, cuteBot.MbEvents.LoseLine, function () {})
+cuteBot.ultrasonic(cuteBot.SonarUnit.Centimeters)  // or Inches
+cuteBot.setServo(cuteBot.ServoList.S1, angle)
+cuteBot.IR_callback(function (message) {}) / cuteBot.IR_Button(cuteBot.IRButtons.Up)
+
+<b>neopixel</b>.create(DigitalPin.P15, 2, NeoPixelMode.RGB)   // index 0 = right, 1 = left
+strip.showColor(c) .setPixelColor(i, c) .show() .clear() .range(a, n) .showRainbow(1, 360)
+neopixel.colors(NeoPixelColors.Yellow)  neopixel.rgb(r, g, b)  neopixel.hsl(h, s, l)
+
+<b>basic</b>.forever(fn) .pause(ms) .showIcon(IconNames.Heart) .showString(s) .showNumber(n) .showLeds(`...`) .clearScreen()
+<b>input</b>.onButtonPressed(Button.A, fn) .buttonIsPressed(Button.B) .lightLevel() .acceleration(Dimension.X) .onGesture(Gesture.Shake, fn) .runningTime()
+<b>radio</b>.setGroup(n) .sendNumber(n) .sendValue(name, n) .sendString(s) .onReceivedNumber(fn) .onReceivedValue(fn) .onReceivedString(fn)
+<b>music</b>.playTone(Note.C, music.beat(BeatFraction.Half)) .ringTone(f) .rest(ms) .playMelody("C D E F", 120)
+<b>led</b>.plot(x, y) .unplot(x, y) .point(x, y) .plotBarGraph(v, max)
+<b>joystickbit</b>.getRockerValue(joystickbit.rockerType.X) .getButton(joystickbit.JoystickBitPin.P12)
+<b>serial</b>.writeLine(s)  console.log(s)   randint(a, b)  Math.map(v, 0, 1023, -100, 100)  Math.idiv(a, b)</div>
+      <p class="muted">Source: ELECFREAKS Cutebot wiki and the pxt-cutebot extension. This is an unofficial simulator.</p>
+    </section>
+  </aside>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.24.7/babel.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/javascript/javascript.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/edit/matchbrackets.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/lz-string/1.5.0/lz-string.min.js"></script>
+<script type="module" src="src/main.js"></script>
+
+<!-- ARTIFACT-END -->
+</body>
+</html>
