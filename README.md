@@ -1,5 +1,7 @@
 # Cutebot Simulator
 
+**Live:** https://kyrand.github.io/cutebot-simulator/
+
 A browser-based 3D simulator for the ELECFREAKS **Cutebot** (EF08209) micro:bit smart car.
 It runs real MakeCode JavaScript against a physical model of the car, so a program that works
 here can be pasted into [makecode.microbit.org](https://makecode.microbit.org) and flashed to
